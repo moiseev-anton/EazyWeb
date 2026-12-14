@@ -1,17 +1,6 @@
 ﻿<template>
     <div class="profile-page">
         <div class="profile-shell">
-            <header class="hero">
-                <div class="hero-user">
-                    
-                    <div>
-                        <h1 class="hero-title">Профиль</h1>
-                        <p class="hero-subtitle">{{ displayName }}</p>
-                    </div>
-                </div>
-                <span class="status-pill" :class="{ online: isAuthenticated }">{{ isAuthenticated ? 'Авторизован' : 'Гость' }}</span>
-            </header>
-
             <div class="toasts" aria-live="polite">
                 <div v-for="t in toasts" :key="t.id" :class="['toast', t.type]">{{ t.message }}</div>
             </div>
@@ -72,61 +61,77 @@
                     </div>
                 </section>
 
-                <section class="panel notify-panel">
+                <section class="panel social-panel">
                     <div class="panel-head">
+                        <h2>Связанные аккаунты</h2>
+                    </div>
+
+                    <div class="panel-body">
+                        <div v-if="socialLoading" class="social-state">Загрузка аккаунтов...</div>
+                        <div v-else-if="socialError" class="social-state social-state-error">{{ socialError }}</div>
+                        <div v-else-if="socialAccounts.length === 0" class="social-state">Связанные аккаунты не найдены</div>
+
+                        <div v-else class="social-list">
+                            <div v-for="acc in socialAccounts" :key="acc.id" class="social-item">
+                                <div class="social-main">
+                                    <div class="platform-badge" :class="`platform-${acc.platform}`" :title="platformLabel(acc.platform)">
+                                        <svg v-if="acc.platform === 'telegram'" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M20.34 4.37a1 1 0 0 0-1.02-.14L3.64 10.3a1 1 0 0 0 .07 1.88l3.7 1.3 1.45 4.88a1 1 0 0 0 1.72.35l2.22-2.57 4.1 3.08a1 1 0 0 0 1.58-.55l3.03-13.3a1 1 0 0 0-.48-.99zM8.37 12.78l8.7-5.37-6.65 6.99-.26 1.6-.87-3.22-.92-.32z" />
+                                        </svg>
+                                        <svg v-else-if="acc.platform === 'vk'" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path d="M3 7.9c.13-.42.47-.65 1.03-.65h2.29c.5 0 .73.27.9.6 1.03 2.46 2.25 4.53 3.06 4.53.33 0 .47-.24.47-.76V8.35c-.05-.75-.22-1.02-.93-1.1V7h3.6c.53 0 .72.29.72.93v4.38c0 .47.2.64.33.64.81 0 2.79-2.1 3.94-4.5.2-.42.46-.6.97-.6h2.29c.62 0 .77.33.62.78-.3 1.37-3.34 5.72-3.32 5.72-.26.43-.37.62 0 1.06.26.34 1.1 1.02 1.66 1.67.76.86 1.35 1.59 1.5 2.1.16.5-.11.76-.67.76h-2.03c-.52 0-.75-.26-1.05-.57-.56-.58-1.08-1.22-1.64-1.22-.39 0-.49.23-.49.66v1.02c0 .43-.14.68-.56.68-2.68 0-5.64-1.66-7.85-4.74-1.66-2.35-2.99-5.16-3.34-6.32z" />
+                                        </svg>
+                                        <span v-else>{{ platformLetter(acc.platform) }}</span>
+                                    </div>
+
+                                    <div class="social-text">
+                                        <div class="social-id">{{ acc.displayId }}</div>
+                                        <div class="social-platform">{{ platformLabel(acc.platform) }}</div>
+                                    </div>
+                                </div>
+
+                                <div class="social-status">
+                                    <span class="status-chip" :class="statusClass(acc.status.kind)">{{ acc.status.title }}</span>
+                                    <small v-if="acc.status.description">{{ acc.status.description }}</small>
+                                    <button
+                                        v-if="canConnectTelegramBot(acc)"
+                                        class="ghost-btn mini-btn"
+                                        :disabled="connectLoadingId === acc.id"
+                                        @click="requestBotWriteAccess(acc)"
+                                    >
+                                        {{ connectLoadingId === acc.id ? 'Подключение...' : 'Подключить бота' }}
+                                    </button>
+                                    <button
+                                        v-if="canOpenTelegramBot(acc)"
+                                        class="ghost-btn mini-btn"
+                                        aria-label="Открыть бота"
+                                        @click="openTelegramBot"
+                                    >
+                                        Бот <span aria-hidden="true">↗</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel notify-panel">
+                    <div v-if="settings.state.loading || settings.state.error" class="panel-head">
                         <h2>Уведомления</h2>
                     </div>
 
-                    <div class="panel-body notify-list">
-                        <label class="notify-item">
-                            <div>
-                                <strong>Изменения расписания</strong>
-                                <p>Моментальные обновления в Telegram при переносах и заменах.</p>
-                            </div>
-                            <span class="switch">
-                                <input
-                                    type="checkbox"
-                                    :checked="Boolean(notifications?.changes)"
-                                    :disabled="saving"
-                                    @change="toggleNotify('changes', $event.target.checked)"
-                                />
-                                <span class="slider"></span>
-                            </span>
-                        </label>
-
-                        <label class="notify-item">
-                            <div>
-                                <strong>Напоминания о занятиях</strong>
-                                <p>Авто-напоминание перед началом пары в Telegram.</p>
-                            </div>
-                            <span class="switch">
-                                <input
-                                    type="checkbox"
-                                    :checked="Boolean(notifications?.reminders)"
-                                    :disabled="saving"
-                                    @change="toggleNotify('reminders', $event.target.checked)"
-                                />
-                                <span class="slider"></span>
-                            </span>
-                        </label>
-                    </div>
-                </section>
-            </div>
-
-            <section v-if="isAuthenticated" class="panel social-panel">
-                <div class="panel-head">
-                    <h2>Связанные аккаунты</h2>
-                </div>
-
-                <div class="panel-body">
-                    <div v-if="socialLoading" class="social-state">Загрузка аккаунтов...</div>
-                    <div v-else-if="socialError" class="social-state social-state-error">{{ socialError }}</div>
-                    <div v-else-if="socialAccounts.length === 0" class="social-state">Связанные аккаунты не найдены</div>
-
-                    <div v-else class="social-list">
-                        <div v-for="acc in socialAccounts" :key="acc.id" class="social-item">
-                            <div class="social-main">
-                                <div class="platform-badge" :class="`platform-${acc.platform}`" :title="platformLabel(acc.platform)">
+                    <div class="panel-body">
+                        <div v-if="settings.state.loading" class="social-state">Загрузка настроек...</div>
+                        <div v-else-if="settings.state.error" class="social-state social-state-error" role="alert">
+                            {{ settings.state.error }}
+                            <button class="ghost-btn" @click="loadSocialAccounts">Повторить</button>
+                        </div>
+                        <div v-else class="notification-table-wrap">
+                            <table class="notification-table">
+                                <thead><tr><th scope="col"><h2>Уведомления</h2></th>
+                                    <th v-for="acc in notificationColumns" :key="acc.key" scope="col" :class="{ 'platform-unavailable': !acc.connected }">
+                                        <div class="notification-platform" :aria-label="platformLabel(acc.platform)">
+                                            <div class="platform-badge" :class="`platform-${acc.platform}`" :title="platformLabel(acc.platform)">
                                     <svg v-if="acc.platform === 'telegram'" viewBox="0 0 24 24" aria-hidden="true">
                                         <path d="M20.34 4.37a1 1 0 0 0-1.02-.14L3.64 10.3a1 1 0 0 0 .07 1.88l3.7 1.3 1.45 4.88a1 1 0 0 0 1.72.35l2.22-2.57 4.1 3.08a1 1 0 0 0 1.58-.55l3.03-13.3a1 1 0 0 0-.48-.99zM8.37 12.78l8.7-5.37-6.65 6.99-.26 1.6-.87-3.22-.92-.32z" />
                                     </svg>
@@ -135,36 +140,36 @@
                                     </svg>
                                     <span v-else>{{ platformLetter(acc.platform) }}</span>
                                 </div>
-
-                                <div class="social-text">
-                                    <div class="social-id">{{ acc.displayId }}</div>
-                                    <div class="social-platform">{{ platformLabel(acc.platform) }}</div>
-                                </div>
-                            </div>
-
-                            <div class="social-status">
-                                <span class="status-chip" :class="statusClass(acc.status.kind)">{{ acc.status.title }}</span>
-                                <small>{{ acc.status.description }}</small>
-                                <button
-                                    v-if="canConnectTelegramBot(acc)"
-                                    class="ghost-btn mini-btn"
-                                    :disabled="connectLoadingId === acc.id"
-                                    @click="requestBotWriteAccess(acc)"
-                                >
-                                    {{ connectLoadingId === acc.id ? 'Подключение...' : 'Подключить бота' }}
-                                </button>
-                                <button
-                                    v-if="canOpenTelegramBot(acc)"
-                                    class="ghost-btn mini-btn"
-                                    @click="openTelegramBot"
-                                >
-                                    Открыть бота
-                                </button>
-                            </div>
+                                            <span class="sr-only">{{ platformLabel(acc.platform) }}</span>
+                                        </div>
+                                        <small v-if="acc.caption">{{ acc.caption }}</small>
+                                    </th>
+                                </tr></thead>
+                                <tbody><tr v-for="kind in notificationTypes" :key="kind.type">
+                                    <th scope="row">{{ kind.label }}</th>
+                                    <td v-for="acc in notificationColumns" :key="acc.key" :class="{ 'platform-unavailable': !acc.connected }">
+                                        <template v-if="acc.connected && settings.preference(acc.id, kind.type)">
+                                            <label class="switch">
+                                                <input type="checkbox"
+                                                    :aria-label="kind.label + ' — ' + platformLabel(acc.platform) + (acc.caption ? ' ' + acc.caption : '')"
+                                                    :checked="settings.preference(acc.id, kind.type).enabled"
+                                                    :disabled="settings.state.pending[settings.preference(acc.id, kind.type).id]"
+                                                    @change="settings.save(settings.preference(acc.id, kind.type), $event.target.checked)" />
+                                                <span class="slider"></span>
+                                            </label>
+                                            <small v-if="settings.state.pending[settings.preference(acc.id, kind.type).id]" role="status">Сохранение...</small>
+                                            <small v-if="settings.state.errors[settings.preference(acc.id, kind.type).id]" class="error" role="alert">{{ settings.state.errors[settings.preference(acc.id, kind.type).id] }}</small>
+                                        </template>
+                                        <span v-else-if="!acc.connected" class="unavailable-mark" aria-label="Платформа не подключена">—</span>
+                                        <span v-else>Недоступно</span>
+                                    </td>
+                                </tr></tbody>
+                            </table>
+                            <p v-if="!socialAccounts.length" class="notification-empty">Нет связанных аккаунтов для уведомлений.</p>
                         </div>
                     </div>
-                </div>
-            </section>
+                </section>
+            </div>
 
             <footer v-if="isAuthenticated" class="page-actions">
                 <button class="danger-btn" :disabled="saving" @click="handleLogout">Выйти из профиля</button>
@@ -176,41 +181,32 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onBeforeUnmount, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import api from '../api/axios'
 import PwaGuide from '../components/PwaGuide.vue'
+import { createNotificationSettings, notificationTypes, buildNotificationColumns } from '../api/notificationPreferences.js'
 
 const authStore = useAuthStore()
-const { isAuthenticated, user, notifications } = storeToRefs(authStore)
+const { isAuthenticated, user } = storeToRefs(authStore)
 const router = useRouter()
 
 const editMode = ref(false)
 const saving = ref(false)
 const toasts = ref([])
-const socialAccounts = ref([])
-const socialLoading = ref(false)
-const socialError = ref('')
+const settings = createNotificationSettings(api)
+const socialLoading = computed(() => settings.state.loading)
+const socialError = computed(() => settings.state.error)
+const socialAccounts = computed(() => settings.state.accounts.map(item => {
+    const attributes = item.attributes || {}
+    const platform = normalizePlatform(attributes.platform)
+    return { id: item.id, attributes, platform, displayId: resolveDisplayId(attributes), status: resolveAccountStatus({ platform, attributes }) }
+}))
+const notificationColumns = computed(() => buildNotificationColumns(socialAccounts.value))
 const connectLoadingId = ref(null)
 const telegramBotUrl = ref('')
-
-const displayName = computed(() => {
-    if (!isAuthenticated.value) return 'Не авторизован'
-    const first = user.value?.firstName || user.value?.first_name || ''
-    const last = user.value?.lastName || user.value?.last_name || ''
-    const full = `${first} ${last}`.trim()
-    return full || user.value?.username || 'Пользователь'
-})
-
-const initials = computed(() => {
-    const first = (user.value?.firstName || user.value?.first_name || user.value?.username || '').trim()
-    const last = (user.value?.lastName || user.value?.last_name || '').trim()
-    const a = first ? first[0] : ''
-    const b = last ? last[0] : ''
-    return `${a}${b}`.toUpperCase() || 'U'
-})
 
 const isTelegramWebApp = computed(() => {
     if (typeof window === 'undefined') return false
@@ -297,64 +293,23 @@ async function saveProfile() {
         }
 
         const res = await api.patch(`/users/${uid}/`, payload, { withCredentials: true, headers: { 'Content-Type': 'application/vnd.api+json', 'Accept': 'application/vnd.api+json' } })
+        if (!isAuthenticated.value || user.value?.id !== uid) return
         const d = res.data?.data
         if (d && d.attributes) {
             const a = d.attributes
             user.value = {
+                ...user.value,
+                relationships: d.relationships || user.value?.relationships,
                 id: d.id || user.value?.id,
                 username: a.username || a.user_name || a.login || user.value?.username,
                 firstName: a.firstName || a.first_name || user.value?.firstName,
                 lastName: a.lastName || a.last_name || user.value?.lastName,
-                notifyScheduleUpdates: a.notifyScheduleUpdates ?? a.notify_schedule_updates ?? user.value?.notifyScheduleUpdates,
-                notifyUpcomingLessons: a.notifyUpcomingLessons ?? a.notify_upcoming_lessons ?? user.value?.notifyUpcomingLessons
-            }
-            notifications.value = {
-                changes: a.notifyScheduleUpdates ?? a.notify_schedule_updates ?? notifications.value?.changes,
-                reminders: a.notifyUpcomingLessons ?? a.notify_upcoming_lessons ?? notifications.value?.reminders
             }
         }
         editMode.value = false
         showToast('Профиль обновлен', 'success')
     } catch (e) {
         showToast('Не удалось сохранить изменения на сервере', 'error')
-    } finally {
-        saving.value = false
-    }
-}
-
-async function toggleNotify(kind, value) {
-    const attrName = kind === 'changes' ? 'notifyScheduleUpdates' : 'notifyUpcomingLessons'
-
-    if (saving.value) return
-    saving.value = true
-    try {
-        const payload = { data: { type: 'users', id: user.value?.id || null, attributes: {} } }
-        payload.data.attributes[attrName] = !!value
-        const uid = user.value?.id
-        if (!uid) {
-            showToast('Неизвестный идентификатор пользователя', 'error')
-            return
-        }
-
-        const res = await api.patch(`/users/${uid}/`, payload, { withCredentials: true, headers: { 'Content-Type': 'application/vnd.api+json', 'Accept': 'application/vnd.api+json' } })
-        const d = res.data?.data
-        if (d && d.attributes) {
-            const a = d.attributes
-            notifications.value = {
-                changes: a.notifyScheduleUpdates ?? a.notify_schedule_updates ?? notifications.value?.changes,
-                reminders: a.notifyUpcomingLessons ?? a.notify_upcoming_lessons ?? notifications.value?.reminders
-            }
-            user.value = {
-                id: d.id || user.value?.id,
-                username: a.username || a.user_name || a.login || user.value?.username,
-                firstName: a.firstName || a.first_name || user.value?.firstName,
-                lastName: a.lastName || a.last_name || user.value?.lastName,
-                notifyScheduleUpdates: a.notifyScheduleUpdates ?? a.notify_schedule_updates ?? user.value?.notifyScheduleUpdates,
-                notifyUpcomingLessons: a.notifyUpcomingLessons ?? a.notify_upcoming_lessons ?? user.value?.notifyUpcomingLessons
-            }
-        }
-    } catch (e) {
-        showToast('Не удалось обновить настройки уведомлений', 'error')
     } finally {
         saving.value = false
     }
@@ -407,7 +362,7 @@ function resolveAccountStatus(acc) {
     return {
         kind: 'ok',
         title: 'Подключен',
-        description: 'Уведомления доступны для этого аккаунта.'
+        description: ''
     }
 }
 
@@ -452,39 +407,9 @@ function openTelegramBot() {
 }
 
 async function loadSocialAccounts() {
-    if (!isAuthenticated.value) {
-        socialAccounts.value = []
-        socialError.value = ''
-        return
-    }
-
-    socialLoading.value = true
-    socialError.value = ''
-    try {
-        const res = await api.get('/social-accounts/', { withCredentials: true })
-        const data = Array.isArray(res.data?.data) ? res.data.data : []
-        socialAccounts.value = data.map(item => {
-            const attrs = item?.attributes || {}
-            const platform = normalizePlatform(attrs.platform)
-            const status = resolveAccountStatus({ platform, attributes: attrs })
-            return {
-                id: item?.id || `${platform}-${attrs.socialId || Math.random()}`,
-                platform,
-                attributes: attrs,
-                displayId: resolveDisplayId(attrs),
-                status
-            }
-        })
-        const needBotLink = socialAccounts.value.some(acc =>
-            normalizePlatform(acc.platform) === 'telegram' &&
-            (acc.status.kind === 'blocked' || acc.status.kind === 'inactive')
-        )
-        if (needBotLink) await ensureTelegramBotUrl()
-    } catch (e) {
-        socialAccounts.value = []
-        socialError.value = 'Не удалось загрузить связанные аккаунты'
-    } finally {
-        socialLoading.value = false
+    await settings.load(isAuthenticated.value ? user.value?.id : null)
+    if (socialAccounts.value.some(acc => acc.platform === 'telegram' && acc.status.kind !== 'ok')) {
+        await ensureTelegramBotUrl()
     }
 }
 
@@ -539,22 +464,42 @@ async function handleLogout() {
     }
 }
 
-onMounted(() => {
-    if (isAuthenticated.value) loadSocialAccounts()
-})
-
-watch(isAuthenticated, (value) => {
-    if (value) loadSocialAccounts()
-    else {
-        socialAccounts.value = []
-        socialError.value = ''
-    }
-})
+watch(
+    () => [isAuthenticated.value, user.value?.id, JSON.stringify(user.value?.relationships?.accounts || null)],
+    () => { loadSocialAccounts() },
+    { immediate: true, flush: 'sync' }
+)
+onBeforeUnmount(() => settings.reset())
 </script>
 
 <style scoped>
+.notification-table-wrap { overflow-x: auto; }
+.notification-table { width: 100%; border-collapse: collapse; }
+.notification-table th, .notification-table td { padding: 16px 18px; text-align: center; border-bottom: 1px solid var(--color-border-soft); min-width: 100px; }
+.notification-table th:first-child { text-align: left; min-width: 170px; width: 50%; }
+.notification-table tbody tr:last-child > * { border-bottom: none; }
+.notification-table thead th { vertical-align: middle; background: var(--color-overlay-soft); }
+.notification-table h2 { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--color-accent); }
+.notify-panel > .panel-body { padding: 0; }
+.notification-platform { display: flex; justify-content: center; }
+.notification-table small { color: var(--color-text-secondary); font-weight: 400; overflow-wrap: anywhere; }
+.platform-unavailable { opacity: 0.4; background: var(--color-overlay-soft); }
+.platform-unavailable .platform-badge { filter: grayscale(1); }
+.unavailable-mark { color: var(--color-text-muted); }
+.notification-empty { color: var(--color-text-secondary); margin: 0; padding: 16px 18px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.profile-panel, .social-panel { min-width: 0; }
+.social-panel .social-item { flex-direction: column; align-items: flex-start; gap: 10px; }
+.social-panel .social-status { align-items: flex-start; min-width: 0; }
+.social-panel .social-status small { text-align: left; }
+.social-panel .social-id { overflow-wrap: anywhere; }
+.notification-table small { display: block; margin-top: 6px; }
+.notification-table .switch { display: inline-block; }
+.switch input:focus-visible + .slider { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.notify-panel { min-width: 0; grid-column: 1 / -1; }
+
 .profile-page {
-  min-height: 100dvh;
+  min-height: 100%;
   display: flex;
   background: var(--color-bg-app);
   color: var(--color-text-primary);
@@ -569,58 +514,6 @@ watch(isAuthenticated, (value) => {
   display: flex;
   flex-direction: column;
   gap: 18px;
-}
-
-.hero {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-  padding: 20px 24px;
-  border-radius: 20px;
-  background: var(--color-bg-surface-subtle);
-  backdrop-filter: var(--surface-backdrop);
-  -webkit-backdrop-filter: var(--surface-backdrop);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-surface);
-}
-
-.hero-user {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.hero-title {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--color-accent);
-  letter-spacing: -0.02em;
-}
-
-.hero-subtitle {
-  margin: 6px 0 0;
-  color: var(--color-text-secondary);
-  font-size: 1rem;
-}
-
-.status-pill {
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  white-space: nowrap;
-  background: var(--color-bg-hover-soft);
-  border: 1px solid var(--color-border-soft);
-  color: var(--color-text-muted);
-}
-
-.status-pill.online {
-  background: var(--color-accent-soft-bg);
-  border-color: var(--color-accent-soft-border);
-  color: var(--color-success);
 }
 
 .toasts {
@@ -658,7 +551,8 @@ watch(isAuthenticated, (value) => {
 
 .content-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  align-items: stretch;
   gap: 16px;
 }
 
@@ -809,8 +703,8 @@ watch(isAuthenticated, (value) => {
 
 .switch {
   position: relative;
-  width: 50px;
-  height: 28px;
+  width: 56px;
+  height: 32px;
   flex: 0 0 auto;
 }
 
@@ -827,32 +721,35 @@ watch(isAuthenticated, (value) => {
 .slider {
   width: 100%;
   height: 100%;
+  box-sizing: border-box;
   border-radius: 999px;
-  background: var(--color-bg-hover-soft);
+  background: var(--color-switch-off);
+  border: 1px solid var(--color-switch-border);
   display: block;
   position: relative;
-  transition: background 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .slider::before {
   content: '';
   position: absolute;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--color-text-primary);
-  top: 3px;
-  left: 3px;
+  background: var(--color-switch-thumb);
+  top: 5px;
+  left: 5px;
   transition: transform 0.2s ease;
   box-shadow: 0 2px 6px var(--color-shadow);
 }
 
 .switch input:checked + .slider {
-  background: var(--color-accent);
+  background: var(--color-switch-on);
+  border-color: var(--color-switch-on);
 }
 
 .switch input:checked + .slider::before {
-  transform: translateX(22px);
+  transform: translateX(24px);
 }
 
 .switch input:disabled + .slider {
@@ -1029,14 +926,18 @@ watch(isAuthenticated, (value) => {
 
 .status-ok {
   color: var(--color-success);
-  background: var(--color-accent-soft-bg);
-  border-color: var(--color-accent-soft-border);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
 }
 
 .status-blocked {
   color: var(--color-danger-soft);
-  background: var(--color-danger-soft-bg);
-  border-color: var(--color-danger-soft);
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
 }
 
 .status-inactive {
@@ -1087,16 +988,6 @@ watch(isAuthenticated, (value) => {
 }
 
 @media (max-width: 640px) {
-  .hero {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 18px 20px;
-  }
-
-  .status-pill {
-    align-self: flex-start;
-  }
-
   .split {
     grid-template-columns: 1fr;
   }

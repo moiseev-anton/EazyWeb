@@ -1,5 +1,9 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --color-switch-off: #202231;
+  --color-switch-border: #646780;
+  --color-switch-on: #7060c4;
+  --color-switch-thumb: #ede9fe;
   --color-bg-canvas: #0f1117;
   --color-bg-app: linear-gradient(135deg, #0f1117 0%, #171b26 100%);
   --color-bg-surface: rgba(30, 41, 59, 0.28);

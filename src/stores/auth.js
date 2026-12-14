@@ -9,7 +9,6 @@ export const useAuthStore = defineStore('auth', () => {
   const silentAuthMode = ref('none')
   const user = ref(null)
   const subscription = ref(null)
-  const notifications = ref({ changes: true, reminders: true })
   const telegramBotInfo = ref(null)
 
   // access token is kept in memory (not localStorage) for security
@@ -176,22 +175,20 @@ export const useAuthStore = defineStore('auth', () => {
     if (rawUser.attributes) {
       const a = rawUser.attributes || {}
       return {
+        relationships: rawUser.relationships || fallbackSafe.relationships,
         id: rawUser.id || fallbackSafe.id || null,
         username: a.username || a.user_name || a.login || fallbackSafe.username || null,
         firstName: a.firstName || a.first_name || fallbackSafe.firstName || null,
         lastName: a.lastName || a.last_name || fallbackSafe.lastName || null,
-        notifyScheduleUpdates: a.notifyScheduleUpdates ?? a.notify_schedule_updates ?? fallbackSafe.notifyScheduleUpdates ?? null,
-        notifyUpcomingLessons: a.notifyUpcomingLessons ?? a.notify_upcoming_lessons ?? fallbackSafe.notifyUpcomingLessons ?? null
       }
     }
 
     return {
+      relationships: rawUser.relationships || fallbackSafe.relationships,
       id: rawUser.id || fallbackSafe.id || null,
       username: rawUser.username || rawUser.user_name || rawUser.login || fallbackSafe.username || null,
       firstName: rawUser.firstName || rawUser.first_name || fallbackSafe.firstName || null,
       lastName: rawUser.lastName || rawUser.last_name || fallbackSafe.lastName || null,
-      notifyScheduleUpdates: rawUser.notifyScheduleUpdates ?? rawUser.notify_schedule_updates ?? fallbackSafe.notifyScheduleUpdates ?? null,
-      notifyUpcomingLessons: rawUser.notifyUpcomingLessons ?? rawUser.notify_upcoming_lessons ?? fallbackSafe.notifyUpcomingLessons ?? null
     }
   }
 
@@ -329,9 +326,6 @@ export const useAuthStore = defineStore('auth', () => {
     return deleteSubscription()
   }
 
-  function updateNotifications(newSettings) {
-    notifications.value = { ...notifications.value, ...newSettings }
-  }
 
   const fullName = computed(() => user.value ? `${user.value.name || ''} ${user.value.surname || ''}`.trim() : '')
   const isSilentAuthInProgress = computed(() => bootStatus.value === 'booting' && silentAuthMode.value !== 'none')
@@ -353,7 +347,6 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated.value = false
     user.value = null
     subscription.value = null
-    notifications.value = { changes: true, reminders: true }
   }
 
   function markSessionExpired() {
@@ -759,7 +752,6 @@ export const useAuthStore = defineStore('auth', () => {
     isSilentAuthInProgress,
     user,
     subscription,
-    notifications,
     accessToken: accessTokenStr,
     login,
     logout,
@@ -770,7 +762,6 @@ export const useAuthStore = defineStore('auth', () => {
     getTelegramBotInfo,
     subscribe,
     unsubscribe,
-    updateNotifications,
     fullName,
     init
   }
