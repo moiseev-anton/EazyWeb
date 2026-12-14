@@ -31,7 +31,7 @@
 
       <div class="feature-card">
         <div class="feature-icon" v-html="featureIcons.notify"></div>
-        <h3>Уведомления в Telegram</h3>
+        <h3>Уведомления</h3>
         <p>Подпишитесь на своё расписание — получайте оповещения об изменениях и напоминания перед каждой парой.</p>
       </div>
 
@@ -39,7 +39,7 @@
 
   </div>
 
-  <AppBottom />
+  <PwaGuide />
 
 </section>
 
@@ -87,7 +87,7 @@
 
   </div>
 
-  <AppBottom />
+
 </section>
 
     <!-- ===== DASHBOARD ===== -->
@@ -123,7 +123,7 @@ import { storeToRefs } from 'pinia'
 import { useAuthStore } from '../stores/auth'
 import TelegramAuthButton from '../components/TelegramAuthButton.vue'
 import ScheduleDashboard from '../components/ScheduleDashboard.vue'
-import AppBottom from '../components/AppBottom.vue'
+import PwaGuide from '../components/PwaGuide.vue'
 import { useRoute, useRouter } from 'vue-router'
 import twemoji from 'twemoji'
 import { StarIcon as StarOutlineIcon, ArrowLongRightIcon } from '@heroicons/vue/24/outline'
@@ -162,7 +162,6 @@ onMounted(() => {
 /* ===== BASE ======== */
 .schedule-view {
   /* padding: 12px; */
-  background: var(--color-bg-app);
   min-height: 100%;
   display: flex;
   flex-direction: column;
@@ -208,7 +207,7 @@ onMounted(() => {
   margin: 0 auto;
   padding: 20px 20px 8px;
   color: var(--color-text-primary);
-  min-height: calc(100dvh - 28px);
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -566,7 +565,7 @@ onMounted(() => {
   }
 
   .pre-auth-landing {
-    min-height: calc(100dvh - 20px);
+    min-height: 100%;
   }
 
   .no-sub-card {
@@ -596,11 +595,9 @@ onMounted(() => {
 
 /* Shared token-based overrides for the schedule landing and empty states */
 .schedule-view {
-  background: var(--color-bg-app);
   color: var(--color-text-primary);
 }
 
-.pre-auth-landing,
 .hero-section,
 .feature-card,
 .no-sub-card,

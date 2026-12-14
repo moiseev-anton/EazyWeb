@@ -43,8 +43,11 @@
     <template v-else>
       <Navigation />
       <main class="main-content">
-        <div class="content-inner">
-          <router-view />
+        <div class="content-inner page-layout">
+          <div class="page-content">
+            <router-view />
+          </div>
+          <AppBottom />
         </div>
       </main>
     </template>
@@ -79,6 +82,7 @@
 <script setup>
 import { computed } from 'vue'
 import Navigation from './components/Navigation.vue'
+import AppBottom from './components/AppBottom.vue'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()
@@ -136,6 +140,15 @@ body {
 }
 
 
+.page-layout {
+  display: flex;
+  flex-direction: column;
+}
+
+.page-content {
+  flex: 1;
+  min-width: 0;
+}
 
 @media (max-width: 480px) {
   .content-inner {

@@ -170,7 +170,7 @@
                 <button class="danger-btn" :disabled="saving" @click="handleLogout">Выйти из профиля</button>
             </footer>
 
-            <AppBottom />
+            <PwaGuide />
         </div>
     </div>
 </template>
@@ -181,7 +181,7 @@ import { useAuthStore } from '../stores/auth'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import api from '../api/axios'
-import AppBottom from '../components/AppBottom.vue'
+import PwaGuide from '../components/PwaGuide.vue'
 
 const authStore = useAuthStore()
 const { isAuthenticated, user, notifications } = storeToRefs(authStore)

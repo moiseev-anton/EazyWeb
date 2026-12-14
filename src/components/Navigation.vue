@@ -21,16 +21,12 @@
         <span class="label">Кабинеты</span>
       </router-link>
 
-      <div v-if="mobileDirectCount >= 5" class="nav-item" :class="{ active: isActive('profile') }" @click="handleProfileClick">
+      <div v-if="isAuthenticated && mobileDirectCount >= 5" class="nav-item" :class="{ active: isActive('profile') }" @click="handleProfileClick">
         <span class="icon" v-html="icons.profile"></span>
-        <span class="label">{{ profileLabel }}</span>
+        <span class="label">Профиль</span>
       </div>
 
-      <button v-if="mobileDirectCount >= 6" class="nav-item nav-item-theme" type="button" :aria-label="themeButtonLabel" :title="themeButtonLabel" @click="cycleTheme">
-        <ThemeIcon :theme="themePreference" class="icon theme-icon" />
-      </button>
-
-      <button v-if="mobileDirectCount < 6" class="nav-item nav-item-more" type="button" :class="{ active: isMoreActive }" aria-label="Ещё" title="Ещё" @click="toggleMoreMenu">
+      <button class="nav-item nav-item-more" type="button" :class="{ active: isMoreActive }" aria-label="Ещё" title="Ещё" :aria-expanded="moreMenuOpen" @click="toggleMoreMenu">
         <span class="icon more-glyph" aria-hidden="true">⋯</span>
         <span class="label">Ещё</span>
       </button>
@@ -48,15 +44,20 @@
           <span class="label">Кабинеты</span>
         </button>
 
-        <button v-if="mobileDirectCount < 5" class="more-item" :class="{ active: isActive('profile') }" @click="handleProfileClick">
+        <button v-if="isAuthenticated && mobileDirectCount < 5" class="more-item" :class="{ active: isActive('profile') }" @click="handleProfileClick">
           <span class="icon" v-html="icons.profile"></span>
-          <span class="label">{{ profileLabel }}</span>
+          <span class="label">Профиль</span>
         </button>
 
         <button class="more-item" type="button" :aria-label="themeButtonLabel" :title="themeButtonLabel" @click="cycleTheme">
           <ThemeIcon :theme="themePreference" class="icon theme-icon" />
           <span class="label">{{ currentThemeShortLabel }}</span>
         </button>
+        <div class="project-links mobile-project-links">
+          <a v-for="link in projectLinks" :key="link.href" :href="link.href" target="_blank" rel="noopener noreferrer" @click="closeMoreMenu">
+            {{ link.label }}
+          </a>
+        </div>
       </div>
     </div>
 
@@ -114,16 +115,22 @@
           <span class="icon" v-html="icons.classrooms"></span>
           <span class="label">Кабинеты</span>
         </router-link>
+        <div class="project-links sidebar-project-links">
+          <p class="project-support-note">Донат от 50₽ поможет содержанию и развитию проекта</p>
+          <a v-for="link in projectLinks" :key="link.href" :href="link.href" target="_blank" rel="noopener noreferrer">
+            {{ link.label }}
+          </a>
+        </div>
       </nav>
 
-      <div class="profile-section">
+      <div v-if="isAuthenticated" class="profile-section">
         <div
           class="nav-item"
           :class="{ active: isActive('profile') }"
           @click="handleProfileClick"
         >
           <span class="icon" v-html="icons.profile"></span>
-          <span class="label">{{ profileLabel }}</span>
+          <span class="label">Профиль</span>
         </div>
       </div>
     </aside>
@@ -142,6 +149,12 @@ import { cycleThemePreference, themePreference } from '../composables/theme'
 
 const router = useRouter()
 const route = useRoute()
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/').replace(/\/+$/, '')
+const projectLinks = [
+  { label: 'Поддержать проект', href: 'https://vk.ru/eazy_class?analytics_screen=group&screen=goals_list&source=donut_goal_list&w=donut_payment-224758825' },
+  { label: 'Сообщество ВКонтакте', href: 'https://vk.ru/eazy_class' },
+  { label: 'API', href: `${apiBaseUrl}/docs/swagger/` },
+]
 
 const authStore = useAuthStore()
 const { isAuthenticated } = storeToRefs(authStore)
@@ -185,16 +198,14 @@ const mobileAvailableSlots = computed(() => {
   return Math.min(6, Math.max(3, slots))
 })
 const mobileDirectCount = computed(() => (
-  mobileAvailableSlots.value >= 6 ? 6 : mobileAvailableSlots.value - 1
+  mobileAvailableSlots.value - 1
 ))
-const showCompactMobileNav = computed(() => mobileDirectCount.value < 6)
-const profileLabel = computed(() => (isAuthenticated.value ? 'Профиль' : 'Войти'))
 const isActive = (name) => route.name === name
 const isMoreActive = computed(() => (
   moreMenuOpen.value
   || (mobileDirectCount.value < 3 && isActive('teachers'))
   || (mobileDirectCount.value < 4 && isActive('classrooms'))
-  || (mobileDirectCount.value < 5 && isActive('profile'))
+  || (isAuthenticated.value && mobileDirectCount.value < 5 && isActive('profile'))
 ))
 const themePreferenceLabel = computed(() => themeOptions[themePreference.value]?.label || 'Системная')
 const currentThemeShortLabel = computed(() => themeOptions[themePreference.value]?.shortLabel || 'Авто')
@@ -209,10 +220,6 @@ onUnmounted(() => window.removeEventListener('resize', handleResize))
 
 watch(() => route.fullPath, () => {
   closeMoreMenu()
-})
-
-watch(showCompactMobileNav, (isCompact) => {
-  if (!isCompact) closeMoreMenu()
 })
 
 function handleResize() {
@@ -386,6 +393,8 @@ function handleProfileClick() {
 }
 
 .more-sheet {
+  max-height: calc(100dvh - 112px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
   position: fixed;
   left: 16px;
   right: 16px;
@@ -474,11 +483,46 @@ function handleProfileClick() {
 
 .sidebar-nav {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 16px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
+
+.project-links {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border-soft);
+  padding-top: 8px;
+}
+
+.sidebar-project-links {
+  margin: auto -12px 0;
+  padding: 12px 12px 0;
+}
+.mobile-project-links { margin-top: 4px; }
+.project-support-note {
+  margin: 0 14px 10px;
+  color: color-mix(in srgb, var(--color-text-secondary) 75%, var(--color-bg-canvas));
+  font-size: 0.68rem;
+  font-style: italic;
+  line-height: 1.5;
+}
+.project-links a {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.project-links a:hover { background: var(--color-bg-hover); color: var(--color-accent); }
+.project-links a:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 
 .profile-section {
   padding: 16px 12px 24px;
