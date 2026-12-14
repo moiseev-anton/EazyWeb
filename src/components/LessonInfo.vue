@@ -1,6 +1,10 @@
 <template>
   <div class="lesson-info">
-    <div v-if="showSubject" class="subject" :title="subject">{{ subject }}</div>
+    <LessonSubject
+      v-if="showSubject"
+      :subject="lesson.attributes?.subject"
+      :annotation="lesson.attributes?.annotation?.trim()"
+    />
 
     <div class="row2">
       <div class="left-stack" v-if="showEntityStack">
@@ -51,6 +55,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import LessonSubject from './LessonSubject.vue'
 
 const props = defineProps({
   lesson: { type: Object, required: true },
@@ -64,7 +69,6 @@ const emit = defineEmits(['open-entity'])
 const router = useRouter()
 const route = useRoute()
 
-const subject = computed(() => props.lesson.attributes?.subject || '')
 const classroom = computed(() => {
   const value = props.lesson.attributes?.classroom
   if (value === null || value === undefined) return ''
@@ -139,18 +143,6 @@ function openEntity(obj) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-
-.subject {
-  font-weight: 700;
-  font-size: 1.05rem;
-  line-height: 1.3;
-  color: var(--color-text-primary);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  letter-spacing: -0.01em;
 }
 
 .row2 {

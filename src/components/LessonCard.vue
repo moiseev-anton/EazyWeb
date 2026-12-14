@@ -21,9 +21,7 @@
             :prefer="prefer"
           />
         </template>
-        <template v-else-if="sameSubject">
-          <div class="subject-main" v-if="showSubject">{{ commonSubject }}</div>
-        </template>
+        <LessonSubject v-else :subject="commonSubject" :annotation="commonAnnotation" />
       </div>
 
       <div v-if="!single" class="multiple-blocks">
@@ -33,7 +31,7 @@
             :lesson="l"
             :groupsMap="groupsMap"
             :teachersMap="teachersMap"
-            :showSubject="!sameSubject"
+            :showSubject="showSubject && !sameSubject"
             :prefer="prefer"
           />
         </div>
@@ -45,6 +43,7 @@
 <script setup>
 import { computed } from 'vue'
 import LessonInfo from './LessonInfo.vue'
+import LessonSubject from './LessonSubject.vue'
 
 const emit = defineEmits(['open-entity'])
 
@@ -78,9 +77,12 @@ const endTime = computed(() => {
   return a?.endTime?.slice(0, 5) || ''
 })
 
-const subjects = computed(() => lessons.value.map(l => l.attributes?.subject || ''))
-const commonSubject = computed(() => subjects.value[0] || '')
-const sameSubject = computed(() => lessons.value.length > 1 && subjects.value.every(s => s === subjects.value[0]))
+const commonSubject = computed(() => lessons.value[0]?.attributes?.subject || '')
+const commonAnnotation = computed(() => lessons.value[0]?.attributes?.annotation?.trim() || '')
+const sameSubject = computed(() => lessons.value.length > 1 && lessons.value.every(({ attributes }) =>
+  (attributes?.subject || '') === commonSubject.value &&
+  (attributes?.annotation?.trim() || '') === commonAnnotation.value
+))
 const hasSecondRow = computed(() => single.value || (sameSubject.value && props.showSubject))
 </script>
 
@@ -159,13 +161,6 @@ const hasSecondRow = computed(() => single.value || (sameSubject.value && props.
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-}
-
-.subject-main {
-  font-weight: 700;
-  font-size: 1.05rem;
-  color: var(--color-text-primary);
-  line-height: 1.3;
 }
 
 .multiple-blocks {
