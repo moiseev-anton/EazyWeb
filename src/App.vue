@@ -191,7 +191,7 @@ body {
   background: var(--color-overlay);
   backdrop-filter: blur(24px);
   border: 1px solid var(--color-border);
-  border-radius: 28px;
+  border-radius: 20px;
   display: flex;
   justify-content: space-around;
   align-items: center;

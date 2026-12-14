@@ -1,6 +1,6 @@
 <template>
   <div class="nav-wrapper">
-    <nav v-if="isMobile" class="bottom-nav">
+    <nav v-if="isMobile" class="bottom-nav" aria-label="Основная навигация">
       <router-link to="/schedule" class="nav-item" :class="{ active: isActive('schedule') }" @click.prevent="handleNavClick('schedule', '/schedule')">
         <span class="icon" v-html="icons.schedule"></span>
         <span class="label">Расписание</span>
@@ -11,9 +11,9 @@
         <span class="label">Группы</span>
       </router-link>
 
-      <router-link v-if="mobileDirectCount >= 3" to="/teachers" class="nav-item" :class="{ active: isActive('teachers') }" @click.prevent="handleNavClick('teachers', '/teachers')">
+      <router-link v-if="mobileDirectCount >= 3" to="/teachers" class="nav-item" aria-label="Преподаватели" :class="{ active: isActive('teachers') }" @click.prevent="handleNavClick('teachers', '/teachers')">
         <span class="icon" v-html="icons.teachers"></span>
-        <span class="label">Преподаватели</span>
+        <span class="label">Препод.</span>
       </router-link>
 
       <router-link v-if="mobileDirectCount >= 4" to="/classrooms" class="nav-item" :class="{ active: isActive('classrooms') }" @click.prevent="handleNavClick('classrooms', '/classrooms')">
@@ -21,10 +21,10 @@
         <span class="label">Кабинеты</span>
       </router-link>
 
-      <div v-if="isAuthenticated && mobileDirectCount >= 5" class="nav-item" :class="{ active: isActive('profile') }" @click="handleProfileClick">
+      <button v-if="isAuthenticated && mobileDirectCount >= 5" type="button" class="nav-item" :class="{ active: isActive('profile') }" @click="handleProfileClick">
         <span class="icon" v-html="icons.profile"></span>
         <span class="label">Профиль</span>
-      </div>
+      </button>
 
       <button class="nav-item nav-item-more" type="button" :class="{ active: isMoreActive }" aria-label="Ещё" title="Ещё" :aria-expanded="moreMenuOpen" @click="toggleMoreMenu">
         <span class="icon more-glyph" aria-hidden="true">⋯</span>
@@ -183,23 +183,14 @@ const themeOptions = {
 }
 const themeOrder = ['system', 'dark', 'light']
 const entityRoutes = ['groups', 'teachers', 'classrooms']
-const MOBILE_SIDE_GUTTERS = 32
-const MOBILE_NAV_MAX_WIDTH = 420
-const MOBILE_ITEM_WIDTH = 64
-const MOBILE_NAV_HORIZONTAL_PADDING = 16
-
 const isMobile = computed(() => windowWidth.value < 768)
-const mobileNavInnerWidth = computed(() => {
-  const viewportLimitedWidth = Math.max(0, windowWidth.value - MOBILE_SIDE_GUTTERS)
-  return Math.min(viewportLimitedWidth, MOBILE_NAV_MAX_WIDTH)
+// Reserve one extra slot for «Ещё».
+const mobileDirectCount = computed(() => {
+  if (windowWidth.value >= 440) return 5
+  if (windowWidth.value >= 380) return 4
+  if (windowWidth.value >= 320) return 3
+  return 2
 })
-const mobileAvailableSlots = computed(() => {
-  const slots = Math.floor((mobileNavInnerWidth.value - MOBILE_NAV_HORIZONTAL_PADDING) / MOBILE_ITEM_WIDTH)
-  return Math.min(6, Math.max(3, slots))
-})
-const mobileDirectCount = computed(() => (
-  mobileAvailableSlots.value - 1
-))
 const isActive = (name) => route.name === name
 const isMoreActive = computed(() => (
   moreMenuOpen.value
@@ -290,19 +281,6 @@ function handleProfileClick() {
   backdrop-filter: blur(8px);
 }
 
-.nav-item:hover {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary);
-  transform: translateY(-1px);
-}
-
-.nav-item.active {
-  background: var(--color-accent-bg);
-  border: 1px solid var(--color-border-strong);
-  color: var(--color-accent);
-  font-weight: 600;
-}
-
 .icon {
   display: inline-block;
   color: currentColor;
@@ -326,40 +304,80 @@ function handleProfileClick() {
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--color-border);
-  border-radius: 28px;
+  border-radius: 20px;
   display: flex;
-  justify-content: space-around;
+  gap: 2px;
   align-items: center;
-  padding: 0 8px;
+  padding: 0 5px;
   z-index: 1000;
   box-shadow: var(--shadow-surface);
 }
 
 .bottom-nav .nav-item {
-  width: 64px;
-  flex: 1 1 64px;
-  max-width: 74px;
+  flex: 1 1 0;
+  min-width: 44px;
+  height: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 8px 4px;
+  gap: 3px;
+  padding: 0;
+  background: transparent;
+  backdrop-filter: none;
+  transition: color 0.18s ease;
 }
 
 .bottom-nav .icon {
-  width: 28px;
-  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: min(52px, 100%);
+  height: 32px;
+  position: relative;
+  isolation: isolate;
+}
+
+.bottom-nav .icon::before {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+  z-index: -1;
+  border-radius: 14px;
+  transition: background-color 0.18s ease;
+}
+
+.bottom-nav .icon :deep(img) {
+  width: 24px;
+  height: 24px;
+}
+
+.bottom-nav .nav-item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .bottom-nav .nav-item:hover .icon::before {
+    background: var(--color-bg-hover);
+  }
+}
+
+.bottom-nav .nav-item.active {
+  color: var(--color-accent-strong);
+}
+
+.bottom-nav .nav-item.active .icon::before {
+  background: var(--color-accent-bg);
 }
 
 .bottom-nav .label {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 0.68rem;
-  line-height: 1;
-  font-weight: 500;
-}
-
-
-.nav-item-theme {
-  background: transparent;
+  line-height: 1.2;
+  font-weight: 600;
 }
 
 .theme-icon {
@@ -368,15 +386,8 @@ function handleProfileClick() {
   justify-content: center;
   stroke-width: 1.8;
 }
-.bottom-nav .nav-item-more .icon {
-  width: 28px;
-  height: 28px;
-}
 
 .more-glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   font-size: 1.9rem;
   line-height: 1;
   font-weight: 700;
@@ -402,7 +413,7 @@ function handleProfileClick() {
   max-width: 420px;
   margin: 0 auto;
   padding: 10px;
-  border-radius: 22px;
+  border-radius: 20px;
   background: var(--color-overlay-strong);
   border: 1px solid var(--color-border);
   box-shadow: 0 12px 36px var(--color-shadow-strong);
