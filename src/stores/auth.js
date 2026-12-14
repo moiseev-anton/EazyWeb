@@ -19,6 +19,7 @@ export const useAuthStore = defineStore('auth', () => {
   let refreshPromise = null
   let telegramBotInfoPromise = null
   let bootPromise = null
+  let pendingLoginNonce = null
   const TELEGRAM_INITDATA_CACHE_KEY = 'telegram_init_data_raw'
   const TELEGRAM_INITDATA_CACHE_TTL_MS = 30 * 1000
   const TELEGRAM_RUNTIME_SEEN_KEY = 'telegram_runtime_seen'
@@ -427,6 +428,59 @@ export const useAuthStore = defineStore('auth', () => {
         // ignore, will setup later when login runs
       }
 
+      // Consume the URL before router redirects, retaining it only in memory for retries.
+      if (typeof window !== 'undefined') {
+        const url = new URL(window.location.href)
+        if (url.searchParams.has('nonce')) {
+          pendingLoginNonce = url.searchParams.get('nonce') || ''
+          url.searchParams.delete('nonce')
+          window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+        }
+      }
+      if (pendingLoginNonce !== null) {
+        silentAuthMode.value = 'nonce'
+        // Keep the skeleton visible until both nonce and session recovery finish.
+        // Publishing an intermediate error would briefly mount the error overlay.
+        let nonceResult = 'nonce_invalid'
+        if (!pendingLoginNonce.trim()) {
+          pendingLoginNonce = null
+        } else try {
+          const res = await requestNonceToken(pendingLoginNonce)
+          if (res.status === 200 && res.data?.access) {
+            pendingLoginNonce = null
+            nonceResult = 'authenticated'
+          } else {
+            pendingLoginNonce = null
+          }
+        } catch (e) {
+          if (!e.response) nonceResult = 'network_error'
+          else if (e.response.status >= 500) nonceResult = 'server_error'
+          else {
+            pendingLoginNonce = null
+          }
+        }
+        // A failed account switch must not log out the current user.
+        // On a fresh page load the access token is absent, but the refresh
+        // cookie may still restore the existing session.
+        if (nonceResult !== 'authenticated') {
+          if (accessToken.value && isAuthenticated.value) {
+            pendingLoginNonce = null
+            nonceResult = 'authenticated'
+          } else {
+            const refreshResult = await authViaRefresh()
+            if (refreshResult === 'ok') {
+              pendingLoginNonce = null
+              nonceResult = 'authenticated'
+            }
+            else if (refreshResult === 'network_error' || refreshResult === 'server_error') {
+              nonceResult = refreshResult
+            }
+          }
+        }
+        bootStatus.value = nonceResult
+        return
+      }
+
       // If we already have an access token in memory, try to load subscription
       if (accessToken.value) {
         try { await loadSubscription() } catch (_) {}
@@ -548,40 +602,47 @@ export const useAuthStore = defineStore('auth', () => {
   // 1) GET /deeplink/{platform}/ -> { deeplink, nonce }
   // 2) open deeplink (try window.open, fallback to location.href)
   // 3) poll POST /token/ { nonce } until 200 with access or timeout
+  async function requestNonceToken(nonce, requestTimeout = 25000) {
+    const res = await api.post('/token/', { nonce }, { withCredentials: true, timeout: requestTimeout })
+    if (res.status === 200 && res.data && res.data.access) {
+      // Commit the switch only after a successful exchange; never mix users.
+      clearAuthState()
+      accessToken.value = res.data.access
+      user.value = normalizeUserPayload(res.data.user)
+      isAuthenticated.value = !!accessToken.value
+      // Ensure interceptors use the new access token
+      try { setupInterceptors({ accessToken, refreshToken, logout, markSessionExpired }) } catch (e) {}
+
+      // Try to fetch full user profile if not provided in response
+      try {
+        const me = await api.get('/users/me/', { withCredentials: true })
+        const u = me.data?.data?.attributes || null
+        if (u) {
+          user.value = {
+            relationships: me.data?.data?.relationships,
+            id: me.data?.data?.id || user.value?.id || null,
+            username: u.username || u.user_name || u.login || null,
+            firstName: u.firstName || u.first_name || null,
+            lastName: u.lastName || u.last_name || null,
+          }
+        }
+      } catch (e) {
+        // ignore failures to fetch /users/me/
+      }
+      // load subscription after successful token polling
+      try { await loadSubscription() } catch (_) {}
+      return res
+    }
+    return res
+  }
+
   async function pollToken(nonce, { interval = 2000, timeout = 180000, requestTimeout = 25000 } = {}) {
     const start = Date.now()
     let lastTransientError = null
     while (Date.now() - start < timeout) {
       try {
-        const res = await api.post('/token/', { nonce }, { withCredentials: true, timeout: requestTimeout })
-        if (res.status === 200 && res.data && res.data.access) {
-          accessToken.value = res.data.access
-          user.value = normalizeUserPayload(res.data.user, user.value)
-          isAuthenticated.value = !!accessToken.value
-          // Ensure interceptors use the new access token
-          try { setupInterceptors({ accessToken, refreshToken, logout, markSessionExpired }) } catch (e) {}
-
-          // Try to fetch full user profile if not provided in response
-          try {
-            const me = await api.get('/users/me/', { withCredentials: true })
-            const u = me.data?.data?.attributes || null
-            if (u) {
-              user.value = {
-                id: me.data?.data?.id || user.value?.id || null,
-                username: u.username || u.user_name || u.login || null,
-                firstName: u.firstName || u.first_name || null,
-                lastName: u.lastName || u.last_name || null,
-                notifyScheduleUpdates: u.notifyScheduleUpdates ?? u.notify_schedule_updates ?? null,
-                notifyUpcomingLessons: u.notifyUpcomingLessons ?? u.notify_upcoming_lessons ?? null
-              }
-            }
-          } catch (e) {
-            // ignore failures to fetch /users/me/
-          }
-          // load subscription after successful token polling
-          try { await loadSubscription() } catch (_) {}
-          return res.data
-        }
+        const res = await requestNonceToken(nonce, requestTimeout)
+        if (res.status === 200 && res.data?.access) return res.data
 
         // 202 means authentication in progress
         if (res.status === 202) {

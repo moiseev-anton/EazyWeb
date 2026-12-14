@@ -16,8 +16,9 @@ const router = createRouter({
 })
 
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
+  if (to.meta.requiresAuth && authStore.bootStatus === 'booting') await authStore.init()
 
   // Защищённые роуты (например, /profile)
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {

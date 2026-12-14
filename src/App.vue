@@ -42,6 +42,7 @@
 
     <template v-else>
       <Navigation />
+      <ServiceAnnouncement :ready="!errorOverlayVisible" />
       <main class="main-content">
         <div class="content-inner page-layout">
           <div class="page-content">
@@ -68,6 +69,12 @@
       <button class="retry-btn" @click="retry">Повторить</button>
     </template>
 
+    <template v-else-if="bootStatus === 'nonce_invalid'">
+      <div class="error-title">Не удалось войти по ссылке</div>
+      <div class="error-sub">Ссылка недействительна, истекла или ещё не подтверждена. Получите новую ссылку в боте или войдите через Telegram на сайте.</div>
+      <button class="retry-btn" @click="auth.bootStatus = 'anonymous'">Перейти на сайт</button>
+    </template>
+
     <template v-else-if="bootStatus === 'twa_invalid'">
       <div class="error-title">Сессия истекла</div>
       <div class="error-sub">
@@ -83,12 +90,13 @@
 import { computed } from 'vue'
 import Navigation from './components/Navigation.vue'
 import AppBottom from './components/AppBottom.vue'
+import ServiceAnnouncement from './components/ServiceAnnouncement.vue'
 import { useAuthStore } from './stores/auth'
 
 const auth = useAuthStore()
 const bootStatus = computed(() => auth.bootStatus)
 const isBooting = computed(() => bootStatus.value === 'booting')
-const errorOverlayVisible = computed(() => ['network_error', 'server_error', 'twa_invalid'].includes(bootStatus.value))
+const errorOverlayVisible = computed(() => ['network_error', 'server_error', 'twa_invalid', 'nonce_invalid'].includes(bootStatus.value))
 
 function retry() {
   auth.init()
@@ -139,7 +147,6 @@ body {
   padding: 12px;
 }
 
-
 .page-layout {
   display: flex;
   flex-direction: column;
@@ -149,6 +156,7 @@ body {
   flex: 1;
   min-width: 0;
 }
+
 
 @media (max-width: 480px) {
   .content-inner {
